@@ -25,26 +25,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pdo) {
                 exit;
             }
 
-            // Si se seleccionó un archivo nuevo, subirlo a Cloudinary y usar su URL
+            $imagen_blob = null;
+            $imagen_tipo = null;
+            $tiene_nueva_imagen = false;
+
+            // Validar y leer imagen si el administrador seleccionó un archivo desde su equipo
             if (!empty($_FILES['archivo_imagen']['tmp_name']) && $_FILES['archivo_imagen']['error'] === UPLOAD_ERR_OK) {
-                $urlSubida = subirImagenCloudinary($_FILES['archivo_imagen']['tmp_name']);
-                if ($urlSubida !== null) {
-                    $ruta_imagen = $urlSubida;
-                } else {
-                    guardarMensaje('warning', 'No se pudo subir la imagen a Cloudinary (revisa las variables de entorno).');
+                $tiposPermitidos = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+                $mime = mime_content_type($_FILES['archivo_imagen']['tmp_name']);
+
+                if (!in_array($mime, $tiposPermitidos, true)) {
+                    guardarMensaje('danger', 'Formato no válido. Sube una imagen JPG, PNG, WEBP o GIF.');
+                    header('Location: productos.php');
+                    exit;
                 }
+
+                if ($_FILES['archivo_imagen']['size'] > 2 * 1024 * 1024) {
+                    guardarMensaje('danger', 'La imagen supera el tamaño máximo permitido de 2 MB.');
+                    header('Location: productos.php');
+                    exit;
+                }
+
+                $imagen_blob = file_get_contents($_FILES['archivo_imagen']['tmp_name']);
+                $imagen_tipo = $mime;
+                $tiene_nueva_imagen = true;
             }
 
             if ($accion === 'crear') {
-                $stmt = $pdo->prepare('INSERT INTO productos_maquillaje (id_categoria, id_marca, nombre_producto, descripcion, acabado, precio_base, ruta_imagen, esta_activo)
-                                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-                $stmt->execute([$id_categoria, $id_marca, $nombre, $descripcion, $acabado, $precio_base, $ruta_imagen, $esta_activo]);
+                $stmt = $pdo->prepare('INSERT INTO productos_maquillaje (id_categoria, id_marca, nombre_producto, descripcion, acabado, precio_base, ruta_imagen, imagen_blob, imagen_tipo, esta_activo)
+                                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+                $stmt->execute([$id_categoria, $id_marca, $nombre, $descripcion, $acabado, $precio_base, $ruta_imagen, $imagen_blob, $imagen_tipo, $esta_activo]);
+
+                if ($tiene_nueva_imagen) {
+                    $nuevoId = (int) $pdo->lastInsertId();
+                    $upd = $pdo->prepare('UPDATE productos_maquillaje SET ruta_imagen = ? WHERE id_producto = ?');
+                    $upd->execute(['db:' . $nuevoId, $nuevoId]);
+                }
+
                 guardarMensaje('success', 'Producto registrado correctamente.');
             } else {
-                $stmt = $pdo->prepare('UPDATE productos_maquillaje
-                                       SET id_categoria = ?, id_marca = ?, nombre_producto = ?, descripcion = ?, acabado = ?, precio_base = ?, ruta_imagen = ?, esta_activo = ?
-                                       WHERE id_producto = ?');
-                $stmt->execute([$id_categoria, $id_marca, $nombre, $descripcion, $acabado, $precio_base, $ruta_imagen, $esta_activo, $id]);
+                if ($tiene_nueva_imagen) {
+                    $ruta_imagen = 'db:' . $id;
+                    $stmt = $pdo->prepare('UPDATE productos_maquillaje
+                                           SET id_categoria = ?, id_marca = ?, nombre_producto = ?, descripcion = ?, acabado = ?, precio_base = ?, ruta_imagen = ?, imagen_blob = ?, imagen_tipo = ?, esta_activo = ?
+                                           WHERE id_producto = ?');
+                    $stmt->execute([$id_categoria, $id_marca, $nombre, $descripcion, $acabado, $precio_base, $ruta_imagen, $imagen_blob, $imagen_tipo, $esta_activo, $id]);
+                } else {
+                    $stmt = $pdo->prepare('UPDATE productos_maquillaje
+                                           SET id_categoria = ?, id_marca = ?, nombre_producto = ?, descripcion = ?, acabado = ?, precio_base = ?, ruta_imagen = ?, esta_activo = ?
+                                           WHERE id_producto = ?');
+                    $stmt->execute([$id_categoria, $id_marca, $nombre, $descripcion, $acabado, $precio_base, $ruta_imagen, $esta_activo, $id]);
+                }
+
                 guardarMensaje('success', 'Producto actualizado correctamente.');
             }
         } elseif ($accion === 'eliminar') {
@@ -84,7 +116,7 @@ if ($pdo) {
     $categorias = $pdo->query('SELECT id_categoria, nombre_categoria FROM categorias_maquillaje ORDER BY nombre_categoria')->fetchAll();
     $marcas = $pdo->query('SELECT id_marca, nombre_marca FROM marcas_maquillaje ORDER BY nombre_marca')->fetchAll();
 
-    $sql = 'SELECT p.*, c.nombre_categoria, m.nombre_marca
+    $sql = 'SELECT p.id_producto, p.id_categoria, p.id_marca, p.nombre_producto, p.descripcion, p.acabado, p.precio_base, p.ruta_imagen, p.esta_activo, c.nombre_categoria, m.nombre_marca
             FROM productos_maquillaje p
             INNER JOIN categorias_maquillaje c ON p.id_categoria = c.id_categoria
             INNER JOIN marcas_maquillaje m ON p.id_marca = m.id_marca
@@ -107,7 +139,7 @@ if ($pdo) {
     $productos = $stmt->fetchAll();
 
     if (!empty($_GET['editar'])) {
-        $stmtEdit = $pdo->prepare('SELECT * FROM productos_maquillaje WHERE id_producto = ?');
+        $stmtEdit = $pdo->prepare('SELECT id_producto, id_categoria, id_marca, nombre_producto, descripcion, acabado, precio_base, ruta_imagen, esta_activo FROM productos_maquillaje WHERE id_producto = ?');
         $stmtEdit->execute([(int) $_GET['editar']]);
         $editar = $stmtEdit->fetch() ?: null;
     }
@@ -195,13 +227,13 @@ if ($pdo) {
                         </div>
 
                         <div class="mb-2">
-                            <label for="archivo_imagen" class="form-label">Subir foto del producto</label>
+                            <label for="archivo_imagen" class="form-label">Subir foto del producto (máx. 2 MB)</label>
                             <input type="file" id="archivo_imagen" name="archivo_imagen" class="form-control form-control-sm" accept="image/*">
                         </div>
 
                         <div class="mb-2">
-                            <label for="ruta_imagen" class="form-label">O ruta / URL de imagen</label>
-                            <input type="text" id="ruta_imagen" name="ruta_imagen" class="form-control" maxlength="255" placeholder="ejemplo.jpg o https://..."
+                            <label for="ruta_imagen" class="form-label">O archivo local existente</label>
+                            <input type="text" id="ruta_imagen" name="ruta_imagen" class="form-control" maxlength="255" placeholder="ejemplo.jpg"
                                    value="<?php echo e($editar['ruta_imagen'] ?? ''); ?>">
                         </div>
 
