@@ -25,6 +25,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pdo) {
                 exit;
             }
 
+            // Si se seleccionó un archivo nuevo, subirlo a Cloudinary y usar su URL
+            if (!empty($_FILES['archivo_imagen']['tmp_name']) && $_FILES['archivo_imagen']['error'] === UPLOAD_ERR_OK) {
+                $urlSubida = subirImagenCloudinary($_FILES['archivo_imagen']['tmp_name']);
+                if ($urlSubida !== null) {
+                    $ruta_imagen = $urlSubida;
+                } else {
+                    guardarMensaje('warning', 'No se pudo subir la imagen a Cloudinary (revisa las variables de entorno).');
+                }
+            }
+
             if ($accion === 'crear') {
                 $stmt = $pdo->prepare('INSERT INTO productos_maquillaje (id_categoria, id_marca, nombre_producto, descripcion, acabado, precio_base, ruta_imagen, esta_activo)
                                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
@@ -132,7 +142,7 @@ if ($pdo) {
             <div class="card">
                 <div class="card-header fw-semibold"><?php echo $editar ? 'Editar producto' : 'Nuevo producto'; ?></div>
                 <div class="card-body">
-                    <form action="productos.php" method="POST">
+                    <form action="productos.php" method="POST" enctype="multipart/form-data">
                         <input type="hidden" name="accion" value="<?php echo $editar ? 'actualizar' : 'crear'; ?>">
                         <?php if ($editar): ?>
                             <input type="hidden" name="id_producto" value="<?php echo (int) $editar['id_producto']; ?>">
@@ -185,8 +195,13 @@ if ($pdo) {
                         </div>
 
                         <div class="mb-2">
-                            <label for="ruta_imagen" class="form-label">Archivo de imagen</label>
-                            <input type="text" id="ruta_imagen" name="ruta_imagen" class="form-control" maxlength="255" placeholder="ejemplo.jpg"
+                            <label for="archivo_imagen" class="form-label">Subir foto del producto</label>
+                            <input type="file" id="archivo_imagen" name="archivo_imagen" class="form-control form-control-sm" accept="image/*">
+                        </div>
+
+                        <div class="mb-2">
+                            <label for="ruta_imagen" class="form-label">O ruta / URL de imagen</label>
+                            <input type="text" id="ruta_imagen" name="ruta_imagen" class="form-control" maxlength="255" placeholder="ejemplo.jpg o https://..."
                                    value="<?php echo e($editar['ruta_imagen'] ?? ''); ?>">
                         </div>
 
