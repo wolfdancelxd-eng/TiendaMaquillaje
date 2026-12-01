@@ -1,0 +1,204 @@
+/* Estilos principales de Vesper Makeup */
+body {
+    background-color: #fffaf7;
+    color: #3a1416;
+    font-family: 'Segoe UI', Arial, sans-serif;
+}
+
+/* Barra superior */
+.top-bar {
+    background-color: #670626;
+    color: #ffddc0;
+    font-size: 0.8rem;
+}
+
+/* Cabecera y menú */
+.site-header {
+    background-color: #ffffff;
+    border-bottom: 1px solid #f2dfd2;
+}
+
+.search-box {
+    border-bottom: 1px solid #d9b5a6;
+    max-width: 240px;
+}
+
+.brand-logo h2,
+.brand-logo h3 {
+    font-size: 2.3rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: #670626;
+}
+
+.header-icon {
+    color: #670626;
+    text-decoration: none;
+}
+
+.header-icon:hover {
+    color: #9b4d47;
+}
+
+.main-nav .nav-link {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #3a1416;
+    padding: 0.5rem 0.6rem;
+    border-bottom: 2px solid transparent;
+}
+
+.main-nav .nav-link:hover,
+.main-nav .nav-link.active {
+    color: #670626;
+    border-bottom: 2px solid #670626;
+}
+
+/* Banner principal */
+.hero-banner {
+    background: linear-gradient(135deg, #fed7b8 0%, #9b4d47 45%, #59171b 100%);
+    color: #ffffff;
+}
+
+.hero-imagen {
+    width: 100%;
+    height: 380px;
+    object-fit: cover;
+    display: block;
+}
+
+.hero-titulo {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 3.2rem;
+    font-style: italic;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.hero-subtitulo {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 1.4rem;
+    color: #ffddc0;
+}
+
+.intro-texto {
+    max-width: 700px;
+    color: #734c49;
+}
+
+/* Catálogo de productos */
+.catalogo-titulo {
+    font-family: Georgia, 'Times New Roman', serif;
+    color: #670626;
+}
+
+.catalogo-tabs {
+    border-bottom: 1px solid #f2dfd2;
+}
+
+.catalogo-tab {
+    font-size: 0.8rem;
+    color: #734c49;
+    text-decoration: none;
+    padding: 0.5rem 0.8rem;
+    border-bottom: 2px solid transparent;
+}
+
+.catalogo-tab:hover,
+.catalogo-tab.active {
+    color: #670626;
+    font-weight: 600;
+    border-bottom: 2px solid #670626;
+}
+
+.producto-card-img-wrap {
+    background-color: #ffffff;
+    border: 1px solid #f2dfd2;
+    height: 280px;
+    overflow: hidden;
+}
+
+.producto-card-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.producto-nombre {
+    font-size: 0.92rem;
+    color: #3a1416;
+    font-weight: 500;
+}
+
+.producto-precio {
+    font-size: 0.9rem;
+    color: #670626;
+    font-weight: 600;
+}
+
+/* Botones simples */
+.btn-carrito-outline {
+    border: 1px solid #670626;
+    background-color: #ffffff;
+    color: #670626;
+    font-size: 0.82rem;
+    border-radius: 4px;
+    padding: 0.45rem 0.8rem;
+}
+
+.btn-carrito-outline:hover {
+    background-color: #670626;
+    color: #ffffff;
+}
+
+.btn-ver-todo,
+.btn-tema {
+    background-color: #670626;
+    border: none;
+    color: #ffffff;
+    border-radius: 4px;
+    padding: 0.5rem 1.4rem;
+}
+
+.btn-ver-todo:hover,
+.btn-tema:hover {
+    background-color: #4d041c;
+    color: #ffffff;
+}
+
+/* Login y registro */
+.auth-card {
+    max-width: 450px;
+    border: 1px solid #f2dfd2;
+    border-top: 4px solid #670626;
+}
+
+.muestra-color {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1px solid #cccccc;
+    vertical-align: middle;
+}
+
+/* Pie de página */
+.site-footer {
+    background-color: #ffffff;
+    border-top: 1px solid #f2dfd2;
+}
+
+.footer-social a {
+    color: #670626;
+    font-size: 1.3rem;
+}
+
+.footer-bottom {
+    background-color: #fcefea;
+    color: #670626;
+    font-size: 0.8rem;
+}
+
+#vitrina-productos {
+    min-height: 520px;
+}

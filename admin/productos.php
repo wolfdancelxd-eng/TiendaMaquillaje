@@ -1,0 +1,266 @@
+<?php
+require_once __DIR__ . '/../config/conexion.php';
+require_once __DIR__ . '/../includes/funciones.php';
+requerirAdmin('../login.php');
+
+// Procesar formulario de crear, actualizar o eliminar producto
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pdo) {
+    $accion = $_POST['accion'] ?? '';
+
+    try {
+        if ($accion === 'crear' || $accion === 'actualizar') {
+            $id = (int) ($_POST['id_producto'] ?? 0);
+            $nombre = trim($_POST['nombre_producto'] ?? '');
+            $id_categoria = (int) ($_POST['id_categoria'] ?? 0);
+            $id_marca = (int) ($_POST['id_marca'] ?? 0);
+            $precio_base = (float) ($_POST['precio_base'] ?? 0);
+            $acabado = trim($_POST['acabado'] ?? '');
+            $ruta_imagen = trim($_POST['ruta_imagen'] ?? '');
+            $descripcion = trim($_POST['descripcion'] ?? '');
+            $esta_activo = isset($_POST['esta_activo']) ? 1 : 0;
+
+            if ($nombre === '' || $id_categoria <= 0 || $id_marca <= 0 || $precio_base <= 0) {
+                guardarMensaje('danger', 'Completa nombre, categoría, marca y precio válido.');
+                header('Location: productos.php');
+                exit;
+            }
+
+            if ($accion === 'crear') {
+                $stmt = $pdo->prepare('INSERT INTO productos_maquillaje (id_categoria, id_marca, nombre_producto, descripcion, acabado, precio_base, ruta_imagen, esta_activo)
+                                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+                $stmt->execute([$id_categoria, $id_marca, $nombre, $descripcion, $acabado, $precio_base, $ruta_imagen, $esta_activo]);
+                guardarMensaje('success', 'Producto registrado correctamente.');
+            } else {
+                $stmt = $pdo->prepare('UPDATE productos_maquillaje
+                                       SET id_categoria = ?, id_marca = ?, nombre_producto = ?, descripcion = ?, acabado = ?, precio_base = ?, ruta_imagen = ?, esta_activo = ?
+                                       WHERE id_producto = ?');
+                $stmt->execute([$id_categoria, $id_marca, $nombre, $descripcion, $acabado, $precio_base, $ruta_imagen, $esta_activo, $id]);
+                guardarMensaje('success', 'Producto actualizado correctamente.');
+            }
+        } elseif ($accion === 'eliminar') {
+            $id = (int) ($_POST['id_producto'] ?? 0);
+
+            $check = $pdo->prepare('SELECT COUNT(*) FROM variantes_productos WHERE id_producto = ?');
+            $check->execute([$id]);
+            if ((int) $check->fetchColumn() > 0) {
+                guardarMensaje('warning', 'No se puede eliminar porque tiene variantes/tonos registrados.');
+            } else {
+                $stmt = $pdo->prepare('DELETE FROM productos_maquillaje WHERE id_producto = ?');
+                $stmt->execute([$id]);
+                guardarMensaje('success', 'Producto eliminado correctamente.');
+            }
+        }
+    } catch (PDOException $e) {
+        guardarMensaje('danger', 'Error al guardar el producto.');
+    }
+
+    header('Location: productos.php');
+    exit;
+}
+
+$titulo_pagina = 'Admin: Productos | Vesper Makeup';
+$ruta_base = '../';
+$pagina_activa = 'productos';
+require_once __DIR__ . '/../includes/header.php';
+
+$buscar = trim($_GET['buscar'] ?? '');
+$cat_filtro = (int) ($_GET['categoria'] ?? 0);
+$productos = [];
+$categorias = [];
+$marcas = [];
+$editar = null;
+
+if ($pdo) {
+    $categorias = $pdo->query('SELECT id_categoria, nombre_categoria FROM categorias_maquillaje ORDER BY nombre_categoria')->fetchAll();
+    $marcas = $pdo->query('SELECT id_marca, nombre_marca FROM marcas_maquillaje ORDER BY nombre_marca')->fetchAll();
+
+    $sql = 'SELECT p.*, c.nombre_categoria, m.nombre_marca
+            FROM productos_maquillaje p
+            INNER JOIN categorias_maquillaje c ON p.id_categoria = c.id_categoria
+            INNER JOIN marcas_maquillaje m ON p.id_marca = m.id_marca
+            WHERE 1=1';
+    $params = [];
+
+    if ($buscar !== '') {
+        $sql .= ' AND (p.nombre_producto LIKE ? OR m.nombre_marca LIKE ?)';
+        $params[] = '%' . $buscar . '%';
+        $params[] = '%' . $buscar . '%';
+    }
+    if ($cat_filtro > 0) {
+        $sql .= ' AND p.id_categoria = ?';
+        $params[] = $cat_filtro;
+    }
+    $sql .= ' ORDER BY p.id_producto DESC';
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    $productos = $stmt->fetchAll();
+
+    if (!empty($_GET['editar'])) {
+        $stmtEdit = $pdo->prepare('SELECT * FROM productos_maquillaje WHERE id_producto = ?');
+        $stmtEdit->execute([(int) $_GET['editar']]);
+        $editar = $stmtEdit->fetch() ?: null;
+    }
+}
+?>
+
+<main class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <h1 class="h3 mb-0">Productos de Maquillaje</h1>
+        <form method="GET" class="d-flex flex-wrap gap-2">
+            <input type="text" name="buscar" class="form-control form-control-sm" style="width: 190px;"
+                   placeholder="Buscar producto o marca..." value="<?php echo e($buscar); ?>">
+            <select name="categoria" class="form-select form-select-sm" style="width: 180px;">
+                <option value="0">Todas las categorías</option>
+                <?php foreach ($categorias as $cat): ?>
+                    <option value="<?php echo (int) $cat['id_categoria']; ?>" <?php echo $cat_filtro === (int) $cat['id_categoria'] ? 'selected' : ''; ?>>
+                        <?php echo e($cat['nombre_categoria']); ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+            <button type="submit" class="btn btn-tema btn-sm">Filtrar</button>
+            <?php if ($buscar !== '' || $cat_filtro > 0): ?>
+                <a href="productos.php" class="btn btn-secondary btn-sm">Limpiar</a>
+            <?php endif; ?>
+        </form>
+    </div>
+
+    <?php mostrarMensaje(); ?>
+
+    <div class="row g-4">
+        <div class="col-12 col-lg-4">
+            <div class="card">
+                <div class="card-header fw-semibold"><?php echo $editar ? 'Editar producto' : 'Nuevo producto'; ?></div>
+                <div class="card-body">
+                    <form action="productos.php" method="POST">
+                        <input type="hidden" name="accion" value="<?php echo $editar ? 'actualizar' : 'crear'; ?>">
+                        <?php if ($editar): ?>
+                            <input type="hidden" name="id_producto" value="<?php echo (int) $editar['id_producto']; ?>">
+                        <?php endif; ?>
+
+                        <div class="mb-2">
+                            <label for="nombre_producto" class="form-label">Nombre del producto *</label>
+                            <input type="text" id="nombre_producto" name="nombre_producto" class="form-control" required maxlength="130"
+                                   value="<?php echo e($editar['nombre_producto'] ?? ''); ?>">
+                        </div>
+
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label for="id_categoria" class="form-label">Categoría *</label>
+                                <select id="id_categoria" name="id_categoria" class="form-select" required>
+                                    <option value="">Elegir...</option>
+                                    <?php foreach ($categorias as $cat): ?>
+                                        <option value="<?php echo (int) $cat['id_categoria']; ?>"
+                                            <?php echo (isset($editar['id_categoria']) && (int) $editar['id_categoria'] === (int) $cat['id_categoria']) ? 'selected' : ''; ?>>
+                                            <?php echo e($cat['nombre_categoria']); ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label for="id_marca" class="form-label">Marca *</label>
+                                <select id="id_marca" name="id_marca" class="form-select" required>
+                                    <option value="">Elegir...</option>
+                                    <?php foreach ($marcas as $mar): ?>
+                                        <option value="<?php echo (int) $mar['id_marca']; ?>"
+                                            <?php echo (isset($editar['id_marca']) && (int) $editar['id_marca'] === (int) $mar['id_marca']) ? 'selected' : ''; ?>>
+                                            <?php echo e($mar['nombre_marca']); ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label for="precio_base" class="form-label">Precio base (S/) *</label>
+                                <input type="number" id="precio_base" name="precio_base" class="form-control" step="0.01" min="0.01" required
+                                       value="<?php echo e($editar['precio_base'] ?? ''); ?>">
+                            </div>
+                            <div class="col-6">
+                                <label for="acabado" class="form-label">Acabado</label>
+                                <input type="text" id="acabado" name="acabado" class="form-control" maxlength="60"
+                                       value="<?php echo e($editar['acabado'] ?? ''); ?>">
+                            </div>
+                        </div>
+
+                        <div class="mb-2">
+                            <label for="ruta_imagen" class="form-label">Archivo de imagen</label>
+                            <input type="text" id="ruta_imagen" name="ruta_imagen" class="form-control" maxlength="255" placeholder="ejemplo.jpg"
+                                   value="<?php echo e($editar['ruta_imagen'] ?? ''); ?>">
+                        </div>
+
+                        <div class="mb-2">
+                            <label for="descripcion" class="form-label">Descripción</label>
+                            <textarea id="descripcion" name="descripcion" class="form-control" rows="2"><?php echo e($editar['descripcion'] ?? ''); ?></textarea>
+                        </div>
+
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="esta_activo" name="esta_activo" value="1"
+                                <?php echo (!isset($editar['esta_activo']) || (int) $editar['esta_activo'] === 1) ? 'checked' : ''; ?>>
+                            <label class="form-check-label" for="esta_activo">Producto activo en tienda</label>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-tema btn-sm"><?php echo $editar ? 'Guardar' : 'Registrar'; ?></button>
+                            <?php if ($editar): ?>
+                                <a href="productos.php" class="btn btn-secondary btn-sm">Cancelar</a>
+                            <?php endif; ?>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-8">
+            <div class="card">
+                <div class="card-body table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Producto</th>
+                                <th>Categoría</th>
+                                <th>Marca</th>
+                                <th>Precio</th>
+                                <th>Estado</th>
+                                <th class="text-end">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (empty($productos)): ?>
+                                <tr><td colspan="7" class="text-center text-muted py-4">Sin productos para mostrar.</td></tr>
+                            <?php else: ?>
+                                <?php foreach ($productos as $prod): ?>
+                                    <tr>
+                                        <td><?php echo (int) $prod['id_producto']; ?></td>
+                                        <td class="fw-semibold"><?php echo e($prod['nombre_producto']); ?></td>
+                                        <td><?php echo e($prod['nombre_categoria']); ?></td>
+                                        <td><?php echo e($prod['nombre_marca']); ?></td>
+                                        <td>S/ <?php echo number_format((float) $prod['precio_base'], 2); ?></td>
+                                        <td>
+                                            <span class="badge <?php echo (int) $prod['esta_activo'] === 1 ? 'bg-success' : 'bg-secondary'; ?>">
+                                                <?php echo (int) $prod['esta_activo'] === 1 ? 'Activo' : 'Inactivo'; ?>
+                                            </span>
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            <a href="productos.php?editar=<?php echo (int) $prod['id_producto']; ?>" class="btn btn-primary btn-sm">Editar</a>
+                                            <form action="productos.php" method="POST" class="d-inline"
+                                                  onsubmit="return confirm('¿Eliminar este producto?');">
+                                                <input type="hidden" name="accion" value="eliminar">
+                                                <input type="hidden" name="id_producto" value="<?php echo (int) $prod['id_producto']; ?>">
+                                                <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<?php require_once __DIR__ . '/../includes/footer.php'; ?>

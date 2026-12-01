@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="400" height="500">
+  <defs>
+    <linearGradient id="prodGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fed7b8" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#59171b" stop-opacity="0.15"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="500" fill="url(#prodGrad)"/>
+  <circle cx="200" cy="215" r="58" fill="#59171b" fill-opacity="0.14"/>
+  <text x="200" y="223" text-anchor="middle" fill="#59171b" font-family="Georgia, serif" font-size="22" font-style="italic">
+    Maquillaje
+  </text>
+  <text x="200" y="305" text-anchor="middle" fill="#734c49" font-family="Segoe UI, sans-serif" font-size="13">
+    Imagen del producto
+  </text>
+</svg>

@@ -1,0 +1,42 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vesper_makeup_web
+    ports:
+      - "8080:80"
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: bd_maquillaje
+      DB_USER: vesper_user
+      DB_PASSWORD: vesper_local_pass
+      DB_SSL: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: mariadb:10.11
+    container_name: vesper_makeup_db
+    environment:
+      MARIADB_ROOT_PASSWORD: root_local_pass
+      MARIADB_DATABASE: bd_maquillaje
+      MARIADB_USER: vesper_user
+      MARIADB_PASSWORD: vesper_local_pass
+    ports:
+      - "3307:3306"
+    volumes:
+      - vesper_db_data:/var/lib/mysql
+      - ./database/bd_maquillaje.sql:/docker-entrypoint-initdb.d/01_bd_maquillaje.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  vesper_db_data:
