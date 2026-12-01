@@ -29,19 +29,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $pdo) {
             $imagen_tipo = null;
             $tiene_nueva_imagen = false;
 
-            // Validar y leer imagen si el administrador seleccionó un archivo desde su equipo
             if (!empty($_FILES['archivo_imagen']['tmp_name']) && $_FILES['archivo_imagen']['error'] === UPLOAD_ERR_OK) {
                 $tiposPermitidos = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
                 $mime = mime_content_type($_FILES['archivo_imagen']['tmp_name']);
 
                 if (!in_array($mime, $tiposPermitidos, true)) {
-                    guardarMensaje('danger', 'Formato no válido. Sube una imagen JPG, PNG, WEBP o GIF.');
+                    guardarMensaje('danger', 'Formato no válido. Sube una imagen JPG, PNG o WEBP.');
                     header('Location: productos.php');
                     exit;
                 }
 
                 if ($_FILES['archivo_imagen']['size'] > 2 * 1024 * 1024) {
-                    guardarMensaje('danger', 'La imagen supera el tamaño máximo permitido de 2 MB.');
+                    guardarMensaje('danger', 'La imagen supera el máximo de 2 MB.');
                     header('Location: productos.php');
                     exit;
                 }
@@ -144,6 +143,10 @@ if ($pdo) {
         $editar = $stmtEdit->fetch() ?: null;
     }
 }
+
+$imagenActualUrl = ($editar && !empty($editar['ruta_imagen']))
+    ? obtenerImagenProducto($editar['ruta_imagen'], $ruta_base)
+    : '';
 ?>
 
 <main class="container py-4">
@@ -179,6 +182,7 @@ if ($pdo) {
                         <?php if ($editar): ?>
                             <input type="hidden" name="id_producto" value="<?php echo (int) $editar['id_producto']; ?>">
                         <?php endif; ?>
+                        <input type="hidden" id="ruta_imagen" name="ruta_imagen" value="<?php echo e($editar['ruta_imagen'] ?? ''); ?>">
 
                         <div class="mb-2">
                             <label for="nombre_producto" class="form-label">Nombre del producto *</label>
@@ -213,7 +217,7 @@ if ($pdo) {
                             </div>
                         </div>
 
-                        <div class="row g-2 mb-2">
+                        <div class="row g-2 mb-3">
                             <div class="col-6">
                                 <label for="precio_base" class="form-label">Precio base (S/) *</label>
                                 <input type="number" id="precio_base" name="precio_base" class="form-control" step="0.01" min="0.01" required
@@ -226,15 +230,40 @@ if ($pdo) {
                             </div>
                         </div>
 
-                        <div class="mb-2">
-                            <label for="archivo_imagen" class="form-label">Subir foto del producto (máx. 2 MB)</label>
-                            <input type="file" id="archivo_imagen" name="archivo_imagen" class="form-control form-control-sm" accept="image/*">
-                        </div>
+                        <!-- Selector visual de imagen estilo galería -->
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold mb-1">Imagen del producto</label>
+                            <div class="small text-muted mb-2">Solo 1 imagen · JPG, PNG o WEBP · Máx. 2 MB</div>
 
-                        <div class="mb-2">
-                            <label for="ruta_imagen" class="form-label">O archivo local existente</label>
-                            <input type="text" id="ruta_imagen" name="ruta_imagen" class="form-control" maxlength="255" placeholder="ejemplo.jpg"
-                                   value="<?php echo e($editar['ruta_imagen'] ?? ''); ?>">
+                            <input type="file" id="archivo_imagen" name="archivo_imagen" class="d-none" accept="image/jpeg,image/png,image/webp,image/gif">
+
+                            <div id="zonaDropImagen" class="border rounded-3 p-3 text-center bg-light" style="border-style: dashed !important; cursor: pointer;">
+                                <div id="contenedorPreview" class="<?php echo $imagenActualUrl !== '' ? '' : 'd-none'; ?> mb-2">
+                                    <img id="vistaPreviaImg"
+                                         src="<?php echo e($imagenActualUrl); ?>"
+                                         alt="Vista previa"
+                                         class="img-fluid rounded border bg-white"
+                                         style="max-height: 150px; object-fit: contain;">
+                                    <div id="nombreArchivoSeleccionado" class="small text-muted mt-1 text-truncate">
+                                        <?php echo e($editar['ruta_imagen'] ?? ''); ?>
+                                    </div>
+                                </div>
+
+                                <div id="estadoSinImagen" class="<?php echo $imagenActualUrl !== '' ? 'd-none' : ''; ?> py-2">
+                                    <i class="bi bi-image fs-2 text-muted d-block mb-1"></i>
+                                    <div class="fw-semibold small text-secondary">Sin imagen cargada</div>
+                                    <div class="small text-muted mb-2">Selecciona una foto de tu galería o PC</div>
+                                </div>
+
+                                <div class="d-flex justify-content-center gap-2 mt-1">
+                                    <button type="button" id="btnSeleccionarImagen" class="btn btn-dark btn-sm px-3">
+                                        <i class="bi bi-upload me-1"></i> Seleccionar imagen
+                                    </button>
+                                    <button type="button" id="btnQuitarImagen" class="btn btn-outline-secondary btn-sm <?php echo $imagenActualUrl !== '' ? '' : 'd-none'; ?>">
+                                        Quitar
+                                    </button>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="mb-2">
@@ -309,5 +338,53 @@ if ($pdo) {
         </div>
     </div>
 </main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const inputArchivo = document.getElementById('archivo_imagen');
+    const zonaDrop = document.getElementById('zonaDropImagen');
+    const btnSeleccionar = document.getElementById('btnSeleccionarImagen');
+    const btnQuitar = document.getElementById('btnQuitarImagen');
+    const previewCont = document.getElementById('contenedorPreview');
+    const sinImagenCont = document.getElementById('estadoSinImagen');
+    const previewImg = document.getElementById('vistaPreviaImg');
+    const nombreTexto = document.getElementById('nombreArchivoSeleccionado');
+    const inputRuta = document.getElementById('ruta_imagen');
+
+    function abrirSelector(e) {
+        if (e.target === btnQuitar) return;
+        inputArchivo.click();
+    }
+
+    btnSeleccionar.addEventListener('click', abrirSelector);
+    zonaDrop.addEventListener('click', abrirSelector);
+
+    inputArchivo.addEventListener('change', function () {
+        const archivo = this.files && this.files[0];
+        if (!archivo) return;
+
+        const lector = new FileReader();
+        lector.onload = function (ev) {
+            previewImg.src = ev.target.result;
+            nombreTexto.textContent = archivo.name;
+            previewCont.classList.remove('d-none');
+            sinImagenCont.classList.add('d-none');
+            btnQuitar.classList.remove('d-none');
+        };
+        lector.readAsDataURL(archivo);
+    });
+
+    btnQuitar.addEventListener('click', function (e) {
+        e.stopPropagation();
+        inputArchivo.value = '';
+        inputRuta.value = '';
+        previewImg.src = '';
+        nombreTexto.textContent = '';
+        previewCont.classList.add('d-none');
+        sinImagenCont.classList.remove('d-none');
+        btnQuitar.classList.add('d-none');
+    });
+});
+</script>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
