@@ -1,7 +1,7 @@
 FROM php:8.2-apache
 
-# Instalar extensiones PDO MySQL y cURL (necesaria para subir imágenes a Cloudinary)
-RUN docker-php-ext-install pdo_mysql curl
+# Instalar extensión PDO MySQL para conectar PHP con TiDB Cloud
+RUN docker-php-ext-install pdo_mysql
 
 # Configurar zona horaria de Perú
 RUN echo "date.timezone = America/Lima" > /usr/local/etc/php/conf.d/timezone.ini
