@@ -69,13 +69,14 @@ function requerirAdmin($rutaLogin = '../login.php')
     }
 }
 
-// Devuelve la URL externa (Cloudinary), la imagen local si existe, o el placeholder por defecto
+// Devuelve la imagen desde TiDB (imagen.php?id=...), el archivo local en assets/img/, o el placeholder
 function obtenerImagenProducto($rutaImagen, $rutaBase)
 {
     $ruta = trim((string)$rutaImagen);
 
-    if ($ruta !== '' && preg_match('#^https?://#i', $ruta)) {
-        return $ruta;
+    if ($ruta !== '' && str_starts_with($ruta, 'db:')) {
+        $id = (int) substr($ruta, 3);
+        return $rutaBase . 'imagen.php?id=' . $id;
     }
 
     $archivo = basename($ruta);
@@ -84,44 +85,4 @@ function obtenerImagenProducto($rutaImagen, $rutaBase)
     }
 
     return $rutaBase . 'assets/img/producto-placeholder.svg';
-}
-
-// Sube una imagen a Cloudinary mediante cURL nativo y devuelve su secure_url
-function subirImagenCloudinary($archivoTmp)
-{
-    $cloudName = getenv('CLOUDINARY_CLOUD_NAME') ?: ($_ENV['CLOUDINARY_CLOUD_NAME'] ?? '');
-    $apiKey    = getenv('CLOUDINARY_API_KEY') ?: ($_ENV['CLOUDINARY_API_KEY'] ?? '');
-    $apiSecret = getenv('CLOUDINARY_API_SECRET') ?: ($_ENV['CLOUDINARY_API_SECRET'] ?? '');
-
-    if ($cloudName === '' || $apiKey === '' || $apiSecret === '') {
-        return null;
-    }
-
-    $timestamp = time();
-    $folder    = 'vesper_makeup';
-    $firma     = sha1("folder={$folder}&timestamp={$timestamp}{$apiSecret}");
-
-    $ch = curl_init("https://api.cloudinary.com/v1_1/{$cloudName}/image/upload");
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POSTFIELDS     => [
-            'file'      => new CURLFile($archivoTmp),
-            'api_key'   => $apiKey,
-            'timestamp' => $timestamp,
-            'folder'    => $folder,
-            'signature' => $firma,
-        ],
-    ]);
-
-    $respuesta = curl_exec($ch);
-    $httpCode  = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-
-    if ($httpCode !== 200 || !$respuesta) {
-        return null;
-    }
-
-    $datos = json_decode($respuesta, true);
-    return $datos['secure_url'] ?? null;
 }
